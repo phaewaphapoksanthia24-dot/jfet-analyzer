@@ -149,7 +149,7 @@ J7   | IDSS=inf and VGS=nan                               | InputError for all  
 
 ```
 python -m unittest discover
-Ran 32 tests in 0.637s
+Ran 33 tests in 0.665s
 OK
 ```
 
