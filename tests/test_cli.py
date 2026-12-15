@@ -78,6 +78,14 @@ class CliTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("ERROR", err)
 
+    def test_tiny_qpoint_is_not_displayed_as_zero(self):
+        code, out, _ = run_cli(
+            ["qpoint", "--idss", "8", "--vp", "-0.0001",
+             "--vdd", "15", "--rd", "2", "--rs", "1"]
+        )
+        self.assertEqual(code, 0)
+        self.assertNotIn("IDQ    : 0.000 mA", out)
+
     def test_qpoint_plot_flag_writes_png(self):
         out_png = os.path.join(TMP_DIR, "qpoint_curve.png")
         code, out, _ = run_cli(
