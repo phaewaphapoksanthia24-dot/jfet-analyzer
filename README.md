@@ -14,6 +14,8 @@ ENG29 2121 · Lab 05 · Individual JFET Project
 
 ## ติดตั้ง
 
+ต้องการ **Python 3.10 ขึ้นไป** (โค้ดใช้ type union `dict | None`)
+
 ```powershell
 python -m pip install -r requirements.txt
 ```
@@ -25,6 +27,20 @@ python -m pip install -r requirements.txt
 ```powershell
 python -m src.cli transfer --idss 8 --vp -4 --steps 41 --out outputs/transfer_curve.png
 ```
+
+ระบุ `--vgs` เพิ่มได้ถ้าต้องการค่ากระแสที่จุดใดจุดหนึ่ง พร้อมสถานะ:
+
+```powershell
+python -m src.cli transfer --idss 8 --vp -4 --vgs -2
+```
+
+```
+  VGS    : -2.000 V
+  ID     : 2.000 mA
+  Status : VALID (VP <= VGS <= 0)
+```
+
+ที่ `VGS = VP` โปรแกรมจะรายงาน `Status : CUTOFF` และที่ `VGS > 0` จะเป็น `ERROR` (exit 2)
 
 ### Self-bias Q-point
 
@@ -52,11 +68,25 @@ python -m src.cli qpoint --idss 8 --vp -4 --vdd 6 --rd 2 --rs 1
 ```
 
 ```
+Self-bias Q point (N-channel JFET)
+  Inputs : IDSS = 8 mA, VP = -4 V, VDD = 6 V, RD = 2 kOhm, RS = 1 kOhm
+  IDQ    : 2.000 mA
+  VGSQ   : -2.000 V  (= -IDQ * RS)
   VDSQ   : 0.000 V  (= VDD - IDQ * (RD + RS))
+  VGS-VP : 2.000 V  (minimum VDS for saturation)
   Region : TRIODE
   WARNING: VDS = 0.000 V < VGS - VP = 2.000 V; Shockley saturation model is not applicable.
   Status : WARNING - these values are not a usable Q point
 ```
+
+เพิ่ม `--plot` เพื่อวาดกราฟ transfer พร้อมจุด Q ทับบนเส้นโค้ง:
+
+```powershell
+python -m src.cli qpoint --idss 8 --vp -4 --vdd 15 --rd 2 --rs 1 --plot outputs/qpoint_on_curve.png
+```
+
+กราฟที่ commit ไว้ใน repo: `outputs/transfer_curve.png` (เส้นโค้ง) และ
+`outputs/qpoint_on_curve.png` (เส้นโค้ง + จุด Q)
 
 | Exit code | ความหมาย |
 |---|---|
@@ -75,7 +105,7 @@ python -m src.verify_cases
 
 - [`docs/ideas.md`](docs/ideas.md) — แนวคิดก่อนใช้ AI และผลการ review
 - [`docs/design.md`](docs/design.md) — requirements, acceptance criteria, I/O contract, data flow
-- [`docs/validation.md`](docs/validation.md) — ผลตรวจสอบกับสมการด้วยมือ (J1–J6)
+- [`docs/validation.md`](docs/validation.md) — ผลตรวจสอบกับสมการด้วยมือ (J1–J7)
 
 ## โครงสร้าง
 

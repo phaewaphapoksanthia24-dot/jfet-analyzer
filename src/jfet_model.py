@@ -9,11 +9,18 @@ The pinch-off voltage is always negative, i.e. VP = VGS(off) < 0.
 
 from src.errors import InputError
 
+import math
 import os
 
 
 def validate_jfet_params(idss_ma: float, vp_v: float) -> None:
     """Reject parameter sets the Shockley model cannot describe."""
+    if not math.isfinite(idss_ma) or not math.isfinite(vp_v):
+        raise InputError(
+            "IDSS ({} mA) and VP ({} V) must be finite numbers.".format(
+                idss_ma, vp_v
+            )
+        )
     if idss_ma <= 0:
         raise InputError(
             "IDSS must be greater than 0 mA (got {} mA).".format(idss_ma)
@@ -32,6 +39,8 @@ def transfer_current(idss_ma: float, vp_v: float, vgs_v: float) -> float:
     and the current is 0 mA; above 0 V is outside the scope of this model.
     """
     validate_jfet_params(idss_ma, vp_v)
+    if not math.isfinite(vgs_v):
+        raise InputError("VGS must be a finite number (got {} V).".format(vgs_v))
     if vgs_v > 0:
         raise InputError(
             "VGS = {} V is outside this model; only VP <= VGS <= 0 is "
@@ -65,6 +74,7 @@ def plot_transfer(
     idss_ma: float,
     vp_v: float,
     qpoint: dict | None = None,
+    point_label: str = "Q point",
 ) -> str:
     """Write ID (mA) vs VGS (V) to a PNG and return the path."""
     import matplotlib
@@ -88,9 +98,9 @@ def plot_transfer(
         qx = qpoint["vgsq_v"]
         qy = qpoint["idq_ma"]
         ax.plot([qx], [qy], marker="o", markersize=8,
-                color="#a65a2c", linestyle="none", label="Q point")
+                color="#a65a2c", linestyle="none", label=point_label)
         ax.annotate(
-            "Q ({:.2f} mA, {:.2f} V)".format(qy, qx),
+            "{} ({:.2f} mA, {:.2f} V)".format(point_label, qy, qx),
             xy=(qx, qy),
             xytext=(12, 14),
             textcoords="offset points",

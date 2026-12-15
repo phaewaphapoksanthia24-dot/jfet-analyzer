@@ -10,10 +10,17 @@ import argparse
 import sys
 
 from src.errors import InputError
-from src.jfet_model import plot_transfer, transfer_curve
+from src.jfet_model import plot_transfer, transfer_curve, transfer_current
 from src.self_bias import solve_qpoint
 
 DEFAULT_OUT = "outputs/transfer_curve.png"
+
+
+def _fmt(value: float) -> str:
+    """Three decimals, but never show a non-zero value as 0.000."""
+    if value != 0.0 and abs(value) < 0.0005:
+        return "{:.6g}".format(value)
+    return "{:.3f}".format(value)
 
 
 def _add_jfet_args(parser: argparse.ArgumentParser) -> None:
@@ -34,6 +41,8 @@ def build_parser() -> argparse.ArgumentParser:
     _add_jfet_args(transfer)
     transfer.add_argument("--steps", type=int, default=41,
                           help="number of intervals between VP and 0 V")
+    transfer.add_argument("--vgs", type=float, default=None,
+                          help="also report ID at this VGS in V")
     transfer.add_argument("--out", default=DEFAULT_OUT,
                           help="output PNG path (default: %(default)s)")
 
@@ -42,14 +51,38 @@ def build_parser() -> argparse.ArgumentParser:
     qpoint.add_argument("--vdd", type=float, required=True, help="supply voltage in V")
     qpoint.add_argument("--rd", type=float, required=True, help="drain resistor in kOhm")
     qpoint.add_argument("--rs", type=float, required=True, help="source resistor in kOhm")
+    qpoint.add_argument("--plot", default=None,
+                        help="also write the curve with the Q point marked to this PNG")
     return parser
 
 
 def _run_transfer(args: argparse.Namespace) -> int:
-    points = transfer_curve(args.idss, args.vp, steps=args.steps)
-    out = plot_transfer(points, args.out, args.idss, args.vp)
+    probe = None
+    status = None
+    if args.vgs is not None:
+        id_at_vgs = transfer_current(args.idss, args.vp, args.vgs)
+        status = "CUTOFF" if args.vgs <= args.vp else "VALID"
+        probe = {"vgsq_v": args.vgs, "idq_ma": id_at_vgs}
 
-    print("Transfer characteristic: IDSS = {:g} mA, VP = {:g} V".format(args.idss, args.vp))
+    points = transfer_curve(args.idss, args.vp, steps=args.steps)
+    out = plot_transfer(
+        points, args.out, args.idss, args.vp,
+        qpoint=probe,
+        point_label="Operating point",
+    )
+
+    print("Transfer characteristic: IDSS = {:g} mA, VP = {:g} V".format(
+        args.idss, args.vp))
+    if probe is not None:
+        if status == "CUTOFF":
+            note = "VGS <= VP, device is in cutoff"
+        else:
+            note = "VP <= VGS <= 0"
+        print("  VGS    : {} V".format(_fmt(probe["vgsq_v"])))
+        print("  ID     : {} mA".format(_fmt(probe["idq_ma"])))
+        print("  Status : {} ({})".format(status, note))
+        print("")
+
     print("{:>10} | {:>10}".format("VGS (V)", "ID (mA)"))
     print("-" * 23)
     step = max(1, len(points) // 4)
@@ -67,12 +100,22 @@ def _run_qpoint(args: argparse.Namespace) -> int:
     print("  Inputs : IDSS = {:g} mA, VP = {:g} V, VDD = {:g} V, "
           "RD = {:g} kOhm, RS = {:g} kOhm".format(
               args.idss, args.vp, args.vdd, args.rd, args.rs))
-    print("  IDQ    : {:.3f} mA".format(result["idq_ma"]))
-    print("  VGSQ   : {:.3f} V  (= -IDQ * RS)".format(result["vgsq_v"]))
-    print("  VDSQ   : {:.3f} V  (= VDD - IDQ * (RD + RS))".format(result["vdsq_v"]))
-    print("  VGS-VP : {:.3f} V  (minimum VDS for saturation)".format(
-        result["vds_min_sat_v"]))
+    print("  IDQ    : {} mA".format(_fmt(result["idq_ma"])))
+    print("  VGSQ   : {} V  (= -IDQ * RS)".format(_fmt(result["vgsq_v"])))
+    print("  VDSQ   : {} V  (= VDD - IDQ * (RD + RS))".format(
+        _fmt(result["vdsq_v"])))
+    print("  VGS-VP : {} V  (minimum VDS for saturation)".format(
+        _fmt(result["vds_min_sat_v"])))
     print("  Region : {}".format(result["region"]))
+
+    if args.plot:
+        points = transfer_curve(args.idss, args.vp)
+        out = plot_transfer(
+            points, args.plot, args.idss, args.vp,
+            qpoint=result,
+            point_label="Q point",
+        )
+        print("  Plot   : {}".format(out))
 
     if result["valid"]:
         print("  Status : OK - Q point is inside the Shockley saturation region")

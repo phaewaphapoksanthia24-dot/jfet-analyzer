@@ -9,6 +9,8 @@ drain resistor RD to VDD. Therefore
 Units: current mA, resistance kOhm, voltage V (mA * kOhm = V).
 """
 
+import math
+
 from src.errors import InputError
 from src.jfet_model import transfer_current, validate_jfet_params
 
@@ -35,6 +37,13 @@ def solve_qpoint(
     transfer function is the piecewise one (cutoff below VP), so the only
     root inside the bracket is the physically valid one.
     """
+    if not all(math.isfinite(v) for v in (vdd_v, rd_kohm, rs_kohm)):
+        raise InputError(
+            "VDD, RD and RS must be finite numbers "
+            "(got VDD={} V, RD={} kOhm, RS={} kOhm).".format(
+                vdd_v, rd_kohm, rs_kohm
+            )
+        )
     if vdd_v <= 0:
         raise InputError("VDD must be greater than 0 V (got {} V).".format(vdd_v))
     if rd_kohm < 0:

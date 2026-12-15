@@ -1,4 +1,4 @@
-"""Run the J1-J6 validation cases from docs/validation.md.
+"""Run the J1-J7 validation cases from docs/validation.md.
 
 Every value printed here comes from the real program under test; nothing is
 hard-coded as a result. Exit code 0 means every case passed.
@@ -32,7 +32,6 @@ def _qpoint_case(cid, vdd_v, expected_region, must_warn, results):
     observed = "IDQ={:.3f} mA, VGSQ={:.3f} V, VDSQ={:.3f} V, {}".format(
         r["idq_ma"], r["vgsq_v"], r["vdsq_v"], r["region"]
     )
-    expected = "VDD={:g} V -> {}".format(vdd_v, expected_region)
     passed = r["region"] == expected_region and r["valid"] == (
         expected_region == "SATURATION"
     )
@@ -44,9 +43,27 @@ def _qpoint_case(cid, vdd_v, expected_region, must_warn, results):
             "input": "VDD={:g} V, RD=2 kOhm, RS=1 kOhm, IDSS=8 mA, VP=-4 V".format(
                 vdd_v
             ),
-            "expected": expected,
+            "expected": "VDD={:g} V -> {}".format(vdd_v, expected_region),
             "observed": observed,
             "passed": passed,
+        }
+    )
+
+
+def _rejection_case(cid, description, attempts, results):
+    rejected = []
+    for label, call in attempts:
+        try:
+            call()
+        except InputError:
+            rejected.append(label)
+    results.append(
+        {
+            "case": cid,
+            "input": description,
+            "expected": "InputError for all",
+            "observed": "rejected: {}".format(", ".join(rejected) or "none"),
+            "passed": len(rejected) == len(attempts),
         }
     )
 
@@ -59,24 +76,23 @@ def run_cases():
     _transfer_case("J3", -2.0, 2.0, results)
     _qpoint_case("J4", 15.0, "SATURATION", must_warn=False, results=results)
     _qpoint_case("J5", 6.0, "TRIODE", must_warn=True, results=results)
-
-    rejected = []
-    for label, call in (
-        ("VP = +4 V", lambda: transfer_current(8.0, 4.0, 0.0)),
-        ("VGS = +1 V", lambda: transfer_current(8.0, -4.0, 1.0)),
-    ):
-        try:
-            call()
-        except InputError:
-            rejected.append(label)
-    results.append(
-        {
-            "case": "J6",
-            "input": "VP=+4 V and VGS=+1 V",
-            "expected": "InputError for both",
-            "observed": "rejected: {}".format(", ".join(rejected) or "none"),
-            "passed": len(rejected) == 2,
-        }
+    _rejection_case(
+        "J6",
+        "VP=+4 V and VGS=+1 V",
+        [
+            ("VP = +4 V", lambda: transfer_current(8.0, 4.0, 0.0)),
+            ("VGS = +1 V", lambda: transfer_current(8.0, -4.0, 1.0)),
+        ],
+        results,
+    )
+    _rejection_case(
+        "J7",
+        "IDSS=inf and VGS=nan",
+        [
+            ("IDSS = inf", lambda: transfer_current(float("inf"), -4.0, 0.0)),
+            ("VGS = nan", lambda: transfer_current(8.0, -4.0, float("nan"))),
+        ],
+        results,
     )
     return results
 

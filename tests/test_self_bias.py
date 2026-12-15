@@ -44,5 +44,25 @@ class SolveQPointTest(unittest.TestCase):
             solve_qpoint(15, -1, 1, 8, -4)
 
 
+class SolverEdgeCaseTest(unittest.TestCase):
+    def test_non_finite_supply_is_rejected(self):
+        with self.assertRaises(InputError):
+            solve_qpoint(float("inf"), 2, 1, 8, -4)
+
+    def test_nan_rs_is_rejected(self):
+        with self.assertRaises(InputError):
+            solve_qpoint(15, 2, float("nan"), 8, -4)
+
+    def test_large_rs_uses_piecewise_cutoff(self):
+        # Quadratic roots are 0.32 mA and 0.50 mA; only 0.32 mA keeps
+        # VGS = -3.2 V inside VP <= VGS <= 0. A continuous (non-piecewise)
+        # transfer would instead latch onto the spurious 8 mA root.
+        r = solve_qpoint(15, 2, 10, 8, -4)
+        self.assertAlmostEqual(r["idq_ma"], 0.32, places=6)
+        self.assertAlmostEqual(r["vgsq_v"], -3.2, places=6)
+        self.assertLessEqual(r["idq_ma"], 8.0)
+        self.assertEqual(r["region"], "SATURATION")
+
+
 if __name__ == "__main__":
     unittest.main()

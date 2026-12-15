@@ -41,6 +41,20 @@ class TransferCurrentTest(unittest.TestCase):
             validate_jfet_params(0, -4)
 
 
+class NonFiniteInputTest(unittest.TestCase):
+    def test_nan_idss_is_rejected(self):
+        with self.assertRaises(InputError):
+            validate_jfet_params(float("nan"), -4)
+
+    def test_infinite_idss_is_rejected(self):
+        with self.assertRaises(InputError):
+            validate_jfet_params(float("inf"), -4)
+
+    def test_nan_vgs_is_rejected(self):
+        with self.assertRaises(InputError):
+            transfer_current(8, -4, float("nan"))
+
+
 class TransferCurveTest(unittest.TestCase):
     def test_curve_spans_pinch_off_to_zero(self):
         pts = transfer_curve(8, -4, steps=8)

@@ -52,6 +52,42 @@ class CliTest(unittest.TestCase):
         self.assertTrue(os.path.exists(TMP_PNG))
         self.assertIn("VGS (V)", out)
 
+    def test_vgs_query_reports_current(self):
+        code, out, _ = run_cli(
+            ["transfer", "--idss", "8", "--vp", "-4", "--vgs", "-2",
+             "--out", os.path.join(TMP_DIR, "q1.png")]
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("2.000 mA", out)
+        self.assertIn("VALID", out)
+
+    def test_vgs_at_pinch_off_reports_cutoff(self):
+        code, out, _ = run_cli(
+            ["transfer", "--idss", "8", "--vp", "-4", "--vgs", "-4",
+             "--out", os.path.join(TMP_DIR, "q2.png")]
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("0.000 mA", out)
+        self.assertIn("CUTOFF", out)
+
+    def test_positive_vgs_is_rejected_from_cli(self):
+        code, _, err = run_cli(
+            ["transfer", "--idss", "8", "--vp", "-4", "--vgs", "1",
+             "--out", os.path.join(TMP_DIR, "q3.png")]
+        )
+        self.assertEqual(code, 2)
+        self.assertIn("ERROR", err)
+
+    def test_qpoint_plot_flag_writes_png(self):
+        out_png = os.path.join(TMP_DIR, "qpoint_curve.png")
+        code, out, _ = run_cli(
+            ["qpoint", "--idss", "8", "--vp", "-4", "--vdd", "15", "--rd", "2",
+             "--rs", "1", "--plot", out_png]
+        )
+        self.assertEqual(code, 0)
+        self.assertTrue(os.path.exists(out_png))
+        self.assertIn(out_png, out)
+
 
 if __name__ == "__main__":
     unittest.main()
