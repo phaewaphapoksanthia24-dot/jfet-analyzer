@@ -195,6 +195,12 @@ class ValidationTest(unittest.TestCase):
         r = analyze("EE02", values)
         self.assertAlmostEqual(r["idq_ma"], 2.0, places=6)
 
+    def test_extreme_finite_inputs_causing_overflow_are_rejected(self):
+        with self.assertRaises(InputError):
+            analyze("EE02", defaults_with("EE02", rd=1e308))
+        with self.assertRaises(InputError):
+            analyze("EE03", defaults_with("EE03", r1=1e308, r2=1e308))
+
 
 class SensitivityTest(unittest.TestCase):
     def test_ee02_rs_change_moves_qpoint_and_satisfies_equations(self):

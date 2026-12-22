@@ -150,6 +150,29 @@ class BiasWiringTest(unittest.TestCase):
         self.assertIn('data-bias="feedback"', feedback)
         self.assertNotIn("data-component=\"R1\"", feedback)
 
+    def test_rd_is_not_duplicated(self):
+        for case_id in ("EE01", "EE02", "EE09"):
+            with self.subTest(case_id=case_id):
+                svg = render_schematic(analyze(case_id, CASES[case_id]["defaults"]))
+                self.assertEqual(svg.count('<rect x="434" y="80"'), 1)
+                self.assertEqual(svg.count("RD = "), 1)
+
+    def test_nchannel_mosfet_arrows_point_inward_toward_channel(self):
+        for case_id in ("EE04", "EE07"):
+            with self.subTest(case_id=case_id):
+                svg = render_schematic(analyze(case_id, CASES[case_id]["defaults"]))
+                self.assertIn('points="459,282 459,294 448,288"', svg)
+                self.assertNotIn('points="447,294 447,282 458,288"', svg)
+
+    def test_fixed_bias_source_polarity_matches_vg_sign(self):
+        neg = render_schematic(analyze("EE01", CASES["EE01"]["defaults"]))
+        self.assertIn('<text x="232" y="236" text-anchor="middle" font-size="13" fill="#17344b">−</text>', neg)
+        self.assertIn('<text x="232" y="252" text-anchor="middle" font-size="13" fill="#17344b">+</text>', neg)
+
+        pos = render_schematic(analyze("EE04", CASES["EE04"]["defaults"]))
+        self.assertIn('<text x="232" y="236" text-anchor="middle" font-size="13" fill="#17344b">+</text>', pos)
+        self.assertIn('<text x="232" y="252" text-anchor="middle" font-size="13" fill="#17344b">−</text>', pos)
+
 
 if __name__ == "__main__":
     unittest.main()

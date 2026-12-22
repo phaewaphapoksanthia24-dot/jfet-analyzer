@@ -99,7 +99,7 @@ def _device_symbol(family):
             "</g>".format(ink=_INK)
         )
         parts.append(
-            '<polygon points="447,294 447,282 458,288" fill="{ink}"/>'.format(
+            '<polygon points="459,282 459,294 448,288" fill="{ink}"/>'.format(
                 ink=_INK
             )
         )
@@ -125,7 +125,7 @@ def _device_symbol(family):
             "</g>".format(ink=_INK)
         )
         parts.append(
-            '<polygon points="447,294 447,282 458,288" fill="{ink}"/>'.format(
+            '<polygon points="459,282 459,294 448,288" fill="{ink}"/>'.format(
                 ink=_INK
             )
         )
@@ -186,22 +186,15 @@ def render_schematic(result: dict) -> str:
     )
 
     # Drain resistor from VDD to drain node.
-    parts.append(
+    parts.append(_component(
+        "RD",
+        rd,
         '<line x1="450" y1="52" x2="450" y2="80" stroke="{w}" stroke-width="2"/>'
         '<rect x="434" y="80" width="32" height="54" rx="3" fill="#fff" '
         'stroke="{ink}" stroke-width="2.2"/>'
         '<line x1="450" y1="134" x2="450" y2="180" stroke="{w}" stroke-width="2"/>'
         '<text x="474" y="112" font-size="13" fill="{muted}">RD = {rd} kΩ</text>'.format(
             w=_WIRE, ink=_INK, muted=_MUTED, rd=_e(_fmt(rd))
-        )
-    )
-    parts.append(_component(
-        "RD",
-        rd,
-        '<rect x="434" y="80" width="32" height="54" rx="3" fill="#fff" '
-        'stroke="{ink}" stroke-width="2.2"/>'
-        '<text x="474" y="112" font-size="13" fill="{muted}">RD = {rd} kΩ</text>'.format(
-            ink=_INK, muted=_MUTED, rd=_e(_fmt(rd))
         ),
     ))
 
@@ -233,15 +226,20 @@ def render_schematic(result: dict) -> str:
     # Gate/bias network.
     if bias == "fixed":
         vg = inputs["vg"]
+        top_sign = "+" if vg >= 0 else "−"
+        bot_sign = "−" if vg >= 0 else "+"
         body = (
             '<line x1="350" y1="240" x2="252" y2="240" stroke="{w}" stroke-width="2"/>'
             '<circle cx="232" cy="240" r="20" fill="#fff" stroke="{ink}" stroke-width="2.2"/>'
-            '<text x="232" y="236" text-anchor="middle" font-size="13" fill="{ink}">+</text>'
-            '<text x="232" y="252" text-anchor="middle" font-size="13" fill="{ink}">−</text>'
+            '<text x="232" y="236" text-anchor="middle" font-size="13" fill="{ink}">{top}</text>'
+            '<text x="232" y="252" text-anchor="middle" font-size="13" fill="{ink}">{bot}</text>'
             '<line x1="232" y1="260" x2="232" y2="400" stroke="{w}" stroke-width="2"/>'
             '<text x="232" y="216" text-anchor="middle" font-size="13" fill="{muted}">'
             'VG = {vg} V</text>'
-        ).format(w=_WIRE, ink=_INK, muted=_MUTED, vg=_e(_fmt(vg)))
+        ).format(
+            w=_WIRE, ink=_INK, muted=_MUTED,
+            top=top_sign, bot=bot_sign, vg=_e(_fmt(vg)),
+        )
         parts.append(_component("VG", vg, body))
     elif bias == "self":
         body = (

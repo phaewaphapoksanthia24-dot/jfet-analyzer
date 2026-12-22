@@ -190,7 +190,7 @@ python run_web.py
 
 ```text
 $ python -m unittest discover -v
-Ran 121 tests in 0.843s
+Ran 128 tests in 0.847s
 OK
 
 $ python -m src.verify_ee_cases
@@ -392,3 +392,4 @@ the real local Flask server `http://127.0.0.1:5000` (not Flask test client):
   และไม่มีสถานะ `MODEL_VALID` (กราฟยังแสดงจุดที่คำนวณได้พร้อม warning/cutoff marker)
 - ไม่ใช้ JavaScript ฝั่ง client; ทุกกราฟเป็น inline SVG ที่สร้างจาก calculation ฝั่ง server
 - ไม่ได้รัน Playwright MCP; หลักฐาน browser มาจาก OpenCode in-app Chromium ตามที่ระบุข้างต้น
+- Post-review fixes (SVG & solver): load-line auto-scales negative `VDSQ`, titles/marker labels fit inside the 640-px viewBox with `text-anchor="end"` fallback, warning banner sits in its own row (`_HEIGHT = 442`) without overlapping x-axis ticks, schematic removes duplicated `RD` rect/label, N-channel MOSFET arrows point inward toward the channel, fixed-bias source polarity follows the sign of `VG`, and solver checks finiteness for derived voltages (`VG`, `VS`, `VD`, `VGSQ`, `VDSQ`, `VDS(sat)`, divider `R1+R2`) plus relative bisection convergence. (Browser evidence above was collected prior to those SVG polish edits; post-fix checks ran via unit tests including viewBox bounds/overlap/polarity/arrow assertions and XML parsing of all 27 SVGs.)

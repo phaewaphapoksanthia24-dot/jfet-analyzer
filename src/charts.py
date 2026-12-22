@@ -11,7 +11,7 @@ from src.bias_cases import CASES
 from src.fet_core import curve_points
 
 _WIDTH = 640
-_HEIGHT = 420
+_HEIGHT = 442
 _LEFT = 74.0
 _RIGHT = 618.0
 _TOP = 54.0
@@ -113,6 +113,11 @@ def _params_for(result):
     return {"vt": inputs["vt"], "k": inputs["k"]}
 
 
+def _est_text_width(text, font_size):
+    """Conservative pixel-width estimate for proportional sans-serif SVG text."""
+    return len(text) * font_size * 0.56
+
+
 def _swap_escape(text):
     return escape(str(text), quote=True)
 
@@ -173,12 +178,33 @@ def _axis_frame(svg_parts, xmin, xmax, ymax, x_label, title):
     svg_parts.append(
         '<text x="{:.1f}" y="{:.1f}" text-anchor="end" font-size="12.5" '
         'fill="{}">{}</text>'.format(
-            _RIGHT, _HEIGHT - 24, _COLORS["muted"], _swap_escape(x_label)
+            _RIGHT, _BOTTOM + 36, _COLORS["muted"], _swap_escape(x_label)
         )
     )
     svg_parts.append(
-        '<text x="{:.1f}" y="30" font-size="16" font-weight="700" '
+        '<text x="{:.1f}" y="30" font-size="15" font-weight="700" '
         'fill="{}">{}</text>'.format(_LEFT, _COLORS["navy"], _swap_escape(title))
+    )
+
+
+def _warning_banner(svg_parts, status):
+    warning = (
+        "CUTOFF — no conducting saturation Q point"
+        if status == "CUTOFF"
+        else "WARNING: {} — model not valid".format(status)
+    )
+    y_text = _BOTTOM + 56
+    svg_parts.append(
+        '<rect x="{:.1f}" y="{:.1f}" width="{:.1f}" height="20" rx="4" '
+        'fill="{}" stroke="{}" stroke-width="0.8"/>'.format(
+            _LEFT, y_text - 14, _RIGHT - _LEFT, _COLORS["warn_bg"], _COLORS["warn"]
+        )
+    )
+    svg_parts.append(
+        '<text x="{:.1f}" y="{:.1f}" font-size="12" font-weight="700" '
+        'fill="{}">{}</text>'.format(
+            _LEFT + 8, y_text, _COLORS["warn"], _swap_escape(warning)
+        )
     )
 
 
@@ -193,11 +219,26 @@ def _marker(svg_parts, status, cx, cy, data_attrs, label, color):
             role, attrs, cx, cy, color
         )
     )
+    font_size = 12.5
+    est_w = _est_text_width(label, font_size)
+    if cx + 10 + est_w <= _RIGHT - 2:
+        tx = max(cx + 10, _LEFT + 4)
+        anchor = "start"
+    elif cx - 10 - est_w >= _LEFT + 2:
+        tx = min(cx - 10, _RIGHT - 4)
+        anchor = "end"
+    elif cx >= 0.5 * (_LEFT + _RIGHT):
+        tx = _RIGHT - 4
+        anchor = "end"
+    else:
+        tx = _LEFT + 4
+        anchor = "start"
+    ty = cy + 18 if cy < _TOP + 24 else max(cy - 10, _TOP + 16)
+    ty = min(ty, _BOTTOM - 8)
     svg_parts.append(
-        '<text x="{:.1f}" y="{:.1f}" font-size="13" font-weight="700" '
-        'fill="{}">{}</text>'.format(
-            min(cx + 10, _RIGHT - 130), max(cy - 10, _TOP + 14),
-            _COLORS["navy"], _swap_escape(label)
+        '<text x="{:.1f}" y="{:.1f}" text-anchor="{}" font-size="{}" '
+        'font-weight="700" fill="{}">{}</text>'.format(
+            tx, ty, anchor, font_size, _COLORS["navy"], _swap_escape(label)
         )
     )
 
@@ -216,7 +257,6 @@ def render_transfer_bias_svg(result: dict) -> str:
     if family in ("jfet", "dmosfet"):
         xmin = min(result["inputs"]["vp"], vgsq - 0.5)
         if family == "jfet":
-            xmax = max(0.0, vgsq + 0.25) if vgsq < 0 else 0.0
             # For JFET the valid transfer model stops at VGS = 0.
             xmax = 0.0
         else:
@@ -272,7 +312,9 @@ def render_transfer_bias_svg(result: dict) -> str:
     ]
     _axis_frame(
         parts, xmin, xmax, ymax, "VGS (V)",
-        "{} · Transfer Characteristic & Bias Line".format(result["title"]),
+        "{} · Transfer & Bias Line ({})".format(
+            result["case_id"], result["family_label"]
+        ),
     )
 
     curve_d = " ".join(
@@ -337,22 +379,12 @@ def render_transfer_bias_svg(result: dict) -> str:
     parts.append(
         '<text x="{:.1f}" y="{:.1f}" font-size="12" fill="{}">{} · {}'
         '</text>'.format(
-            _LEFT, _HEIGHT - 8, _COLORS["muted"],
+            _LEFT, _BOTTOM + 78, _COLORS["muted"],
             _swap_escape(legend), _swap_escape("Bias line: " + formula),
         )
     )
     if not model_valid:
-        warning = (
-            "CUTOFF — no conducting saturation Q point"
-            if status == "CUTOFF"
-            else "WARNING: {} — model not valid".format(status)
-        )
-        parts.append(
-            '<text x="{:.1f}" y="{:.1f}" font-size="12" font-weight="700" '
-            'fill="{}">{}</text>'.format(
-                _LEFT, _HEIGHT - 42, _COLORS["warn"], _swap_escape(warning)
-            )
-        )
+        _warning_banner(parts, status)
     parts.append("</svg>")
     return "".join(parts)
 
@@ -370,7 +402,7 @@ def render_load_line_svg(result: dict) -> str:
     status = result["status"]
     model_valid = result["model_valid"]
 
-    xmin = 0.0
+    xmin = min(0.0, vdsq) * 1.05
     xmax = max(vdd, vdsq, 1e-9) * 1.05
     ymax = max(id_intercept, idq, 1e-9) * 1.15
 
@@ -389,8 +421,19 @@ def render_load_line_svg(result: dict) -> str:
     ]
     _axis_frame(
         parts, xmin, xmax, ymax, "VDS (V)",
-        "{} · DC Drain Load Line".format(result["title"]),
+        "{} · DC Drain Load Line ({})".format(
+            result["case_id"], result["family_label"]
+        ),
     )
+
+    if xmin < 0.0 < xmax:
+        zero_x = _map(0.0, xmin, xmax, _LEFT, _RIGHT)
+        parts.append(
+            '<line x1="{:.2f}" y1="{:.1f}" x2="{:.2f}" y2="{:.1f}" '
+            'stroke="{}" stroke-width="1.4" stroke-dasharray="4 4"/>'.format(
+                zero_x, _TOP, zero_x, _BOTTOM, _COLORS["axis"]
+            )
+        )
 
     line_clipped = _clip_segment(
         0.0, id_intercept, vdd, 0.0, xmin, xmax, 0.0, ymax
@@ -435,20 +478,10 @@ def render_load_line_svg(result: dict) -> str:
     parts.append(
         '<text x="{:.1f}" y="{:.1f}" font-size="12" fill="{}">Blue = '
         'VDS = {:g} - {:g} ID (RD+RS = {:g} kΩ)</text>'.format(
-            _LEFT, _HEIGHT - 8, _COLORS["muted"], vdd, total_r, total_r
+            _LEFT, _BOTTOM + 78, _COLORS["muted"], vdd, total_r, total_r
         )
     )
     if not model_valid:
-        warning = (
-            "CUTOFF — no conducting saturation Q point"
-            if status == "CUTOFF"
-            else "WARNING: {} — model not valid".format(status)
-        )
-        parts.append(
-            '<text x="{:.1f}" y="{:.1f}" font-size="12" font-weight="700" '
-            'fill="{}">{}</text>'.format(
-                _LEFT, _HEIGHT - 42, _COLORS["warn"], _swap_escape(warning)
-            )
-        )
+        _warning_banner(parts, status)
     parts.append("</svg>")
     return "".join(parts)

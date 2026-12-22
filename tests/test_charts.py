@@ -230,6 +230,76 @@ class SeparateChartsTest(unittest.TestCase):
             self.assertIn("ID (mA)", svg)
         self.assertEqual(_one_by_role(transfer, "transfer-curve")["data-model"], "shockley")
 
+    def test_load_line_includes_negative_vdsq_inside_plot_frame(self):
+        for case_id, overrides, expected_vdsq in (
+            ("EE04", {"vdd": 5.0, "rd": 0.5, "vg": 1.0}, -1.25),
+            ("EE07", {"vdd": 5.0}, -3.0),
+        ):
+            with self.subTest(case_id=case_id):
+                result = analyze(case_id, _defaults(case_id, **overrides))
+                svg = render_load_line_svg(result)
+                root = _root(svg)
+                q = _one_by_role(svg, "qpoint")
+                self.assertAlmostEqual(float(q["data-q-vds"]), expected_vdsq, places=6)
+                xmin = float(root["data-xmin"])
+                xmax = float(root["data-xmax"])
+                left = float(root["data-plot-left"])
+                right = float(root["data-plot-right"])
+                self.assertLess(xmin, expected_vdsq)
+                self.assertLess(expected_vdsq, xmax)
+                self.assertGreaterEqual(float(q["cx"]), left)
+                self.assertLessEqual(float(q["cx"]), right)
+
+    def test_default_case_titles_and_marker_labels_fit_within_viewbox(self):
+        text_re = re.compile(r'<text\b([^>]*)>([^<]*)</text>')
+        for case_id in CASES:
+            result = analyze(case_id, CASES[case_id]["defaults"])
+            for chart_name, svg in (
+                ("transfer", render_transfer_bias_svg(result)),
+                ("load", render_load_line_svg(result)),
+            ):
+                with self.subTest(case_id=case_id, chart=chart_name):
+                    for attr_str, content in text_re.findall(svg):
+                        attrs = dict(_ATTR_RE.findall(attr_str))
+                        x = float(attrs["x"])
+                        fs = float(attrs.get("font-size", "12"))
+                        est_w = len(content) * fs * 0.56
+                        anchor = attrs.get("text-anchor", "start")
+                        if anchor == "start":
+                            left_edge, right_edge = x, x + est_w
+                        elif anchor == "end":
+                            left_edge, right_edge = x - est_w, x
+                        else:
+                            left_edge, right_edge = x - est_w / 2.0, x + est_w / 2.0
+                        self.assertGreaterEqual(left_edge, -1.0, content)
+                        self.assertLessEqual(right_edge, 640.0, content)
+
+    def test_warning_banner_does_not_overlap_ticks_or_legend(self):
+        text_re = re.compile(r'<text\b([^>]*)>([^<]*)</text>')
+        for case_id, overrides, needle in (
+            ("EE07", {"vg": 1.0}, "CUTOFF"),
+            ("EE02", {"vdd": 6.0}, "WARNING: TRIODE"),
+        ):
+            result = analyze(case_id, _defaults(case_id, **overrides))
+            for chart_name, svg in (
+                ("transfer", render_transfer_bias_svg(result)),
+                ("load", render_load_line_svg(result)),
+            ):
+                with self.subTest(case_id=case_id, chart=chart_name):
+                    bottom = float(_root(svg)["data-plot-bottom"])
+                    tick_ys = []
+                    warn_y = None
+                    for attr_str, content in text_re.findall(svg):
+                        attrs = dict(_ATTR_RE.findall(attr_str))
+                        y = float(attrs["y"])
+                        if needle in content and y > bottom:
+                            warn_y = y
+                        elif attrs.get("text-anchor") == "middle" and y > bottom:
+                            tick_ys.append(y)
+                    self.assertIsNotNone(warn_y)
+                    self.assertTrue(tick_ys)
+                    self.assertGreaterEqual(warn_y - max(tick_ys), 24.0)
+
 
 if __name__ == "__main__":
     unittest.main()

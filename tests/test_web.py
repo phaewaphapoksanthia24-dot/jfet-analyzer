@@ -195,6 +195,7 @@ class ErrorHandlingTest(unittest.TestCase):
             ("EE08", {"r1": 0.0}),
             ("EE09", {"rg": 0.0}),
             ("EE01", {"vg": 1.0}),
+            ("EE02", {"rd": 1e308}),
             ("EE02", {"idss": None}),
         ]
         for case_id, overrides in checks:

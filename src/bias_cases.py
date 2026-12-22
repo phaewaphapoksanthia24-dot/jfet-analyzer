@@ -302,15 +302,22 @@ def _solve_bisection(family, params, vgs_of_id):
     lo, hi = 0.0, upper
     if residual(hi) < 0:
         raise InputError("Unable to bracket a physical Q-point root.")
-    for _ in range(200):
-        mid = 0.5 * (lo + hi)
+    converged = False
+    for _ in range(500):
+        mid = lo + 0.5 * (hi - lo)
+        if mid == lo or mid == hi:
+            converged = True
+            break
         if residual(mid) < 0:
             lo = mid
         else:
             hi = mid
-        if hi - lo < 1e-12:
+        if hi - lo <= 1e-12 * max(1.0, abs(lo), abs(hi)):
+            converged = True
             break
-    return 0.5 * (lo + hi)
+    if not converged:
+        raise InputError("Solver did not converge to a physical Q-point root.")
+    return lo + 0.5 * (hi - lo)
 
 
 def _fmt(value, digits=4):
@@ -449,7 +456,16 @@ def analyze(case_id, raw_inputs):
         idq_ma = _solve_bisection(family, params, vgs_of_id)
         vgsq_v = vgs_of_id(idq_ma)
     elif bias == "divider":
-        vg_v = vdd * values["r2"] / (values["r1"] + values["r2"])
+        r_sum = values["r1"] + values["r2"]
+        if not math.isfinite(r_sum) or r_sum <= 0:
+            raise InputError(
+                "{}: R1 + R2 overflows or is not positive finite.".format(case_id)
+            )
+        vg_v = vdd * (values["r2"] / r_sum)
+        if not math.isfinite(vg_v):
+            raise InputError(
+                "{}: divider gate voltage VG is non-finite.".format(case_id)
+            )
 
         def vgs_of_id(id_ma):
             return vg_v - id_ma * rs
@@ -493,6 +509,21 @@ def analyze(case_id, raw_inputs):
         vds_min_sat_v = vgsq_v - params["vp"]
     else:
         vds_min_sat_v = vgsq_v - params["vt"]
+
+    for label, derived in (
+        ("VG", vg_v),
+        ("VS", vs_v),
+        ("VD", vd_v),
+        ("VGSQ", vgsq_v),
+        ("VDSQ", vdsq_v),
+        ("VDS(sat)", vds_min_sat_v),
+    ):
+        if not math.isfinite(derived):
+            raise InputError(
+                "{}: circuit parameters produce a non-finite {} voltage.".format(
+                    case_id, label
+                )
+            )
 
     messages = []
     if idq_ma <= _CUTOFF_EPS_MA:
