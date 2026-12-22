@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Lab 06 — FET Bias &amp; Q-Point Analyzer{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell">
+      <p class="eyebrow">ENG29 2121 · Lab 06</p>
+      <h1>FET Bias &amp; Q-Point Analyzer</h1>
+      <p class="subtitle">
+        N-channel JFET, d-MOSFET and e-MOSFET · EE01–EE09 · server-rendered HTML + inline SVG, no JavaScript
+      </p>
+    </div>
+  </header>
+  <main class="shell">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <div class="shell">
+      <p>
+        All Q-points, graphs and schematics are computed by the Python solver from the
+        current inputs. Units: V, kΩ, mA, mA/V².
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

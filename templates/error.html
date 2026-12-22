@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Error — Lab 06 FET Bias &amp; Q-Point Analyzer{% endblock %}
+{% block content %}
+<section class="panel error-panel" aria-labelledby="error-heading">
+  <h2 id="error-heading">Error — invalid input</h2>
+  <p class="error-message">{{ error }}</p>
+  <p class="muted">
+    No Q-point, graph or schematic is shown for an invalid request. Please correct
+    the values and try again.
+  </p>
+  <nav class="error-links">
+    <a href="/">กลับหน้าแรก / Back to analyzer</a>
+    {% if case %}
+    <a href="/?case={{ case.case_id }}">Load {{ case.case_id }} defaults</a>
+    {% endif %}
+  </nav>
+</section>
+{% endblock %}

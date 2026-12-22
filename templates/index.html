@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel" aria-labelledby="case-heading">
+  <div class="panel-head">
+    <div>
+      <h2 id="case-heading">Select an EE case</h2>
+      <p class="muted">Choose one of the nine Lab 06 device + bias combinations.</p>
+    </div>
+  </div>
+  <form method="get" action="/" class="case-picker">
+    <label for="case-select">EE case</label>
+    <select id="case-select" name="case">
+      {% for item in cases %}
+      <option value="{{ item.case_id }}" {% if item.case_id == case.case_id %}selected{% endif %}>
+        {{ item.case_id }} · {{ item.family_label }} · {{ item.bias_label }}
+      </option>
+      {% endfor %}
+    </select>
+    <button type="submit">Load case</button>
+  </form>
+  <nav class="quick-links" aria-label="EE01 to EE09 quick links">
+    {% for item in cases %}
+    <a href="/?case={{ item.case_id }}" class="quick-link{% if item.case_id == case.case_id %} active{% endif %}">
+      <strong>{{ item.case_id }}</strong>
+      <span>{{ item.family_label }} · {{ item.bias_label }}</span>
+    </a>
+    {% endfor %}
+  </nav>
+</section>
+
+<section class="panel" aria-labelledby="input-heading">
+  <div class="panel-head">
+    <div>
+      <h2 id="input-heading">{{ case.case_id }} — {{ case.title }}</h2>
+      <p class="muted">{{ case.notes }}</p>
+    </div>
+  </div>
+  <form method="post" action="/analyze" class="analyze-form">
+    <input type="hidden" name="case" value="{{ case.case_id }}">
+    <div class="field-grid">
+      {% for key in case.inputs %}
+      {% set spec = input_specs[key] %}
+      <div class="field">
+        <label for="field-{{ key }}">{{ spec.label }} ({{ spec.unit }})</label>
+        <input
+          id="field-{{ key }}"
+          name="{{ key }}"
+          type="text"
+          inputmode="decimal"
+          value="{{ form_values[key] }}"
+          aria-describedby="help-{{ key }}"
+        >
+        <small id="help-{{ key }}">{{ spec.help }}</small>
+      </div>
+      {% endfor %}
+    </div>
+    <button type="submit" class="primary">Analyze Q-point</button>
+  </form>
+</section>
+
+{% if result %}
+<section class="panel result-panel" aria-labelledby="result-heading">
+  <div class="panel-head">
+    <div>
+      <h2 id="result-heading">Result — {{ result.case_id }}</h2>
+      <p class="muted">{{ result.family_label }} · {{ result.bias_label }}</p>
+    </div>
+    {% if result.model_valid %}
+    <span class="badge badge-valid">MODEL_VALID · {{ result.status }}</span>
+    {% else %}
+    <span class="badge badge-warning">WARNING · {{ result.status }}</span>
+    {% endif %}
+  </div>
+
+  {% if result.messages %}
+  <div class="warnings" role="alert">
+    {% for message in result.messages %}
+    <p>{{ message }}</p>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <h3>Q-point</h3>
+  <div class="stat-grid">
+    <div class="stat">
+      <span class="stat-label">IDQ (mA)</span>
+      <span class="stat-value">{{ result.idq_ma|fmt }}</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">VGSQ (V)</span>
+      <span class="stat-value">{{ result.vgsq_v|fmt }}</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">VDSQ (V)</span>
+      <span class="stat-value">{{ result.vdsq_v|fmt }}</span>
+    </div>
+  </div>
+
+  <h3>Node voltages</h3>
+  <div class="stat-grid">
+    <div class="stat">
+      <span class="stat-label">VG (V)</span>
+      <span class="stat-value">{{ result.vg_v|fmt }}</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">VS (V)</span>
+      <span class="stat-value">{{ result.vs_v|fmt }}</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">VD (V)</span>
+      <span class="stat-value">{{ result.vd_v|fmt }}</span>
+    </div>
+  </div>
+
+  <dl class="device-meta">
+    <div><dt>Device</dt><dd>{{ result.family_label }}</dd></div>
+    <div><dt>Bias method</dt><dd>{{ result.bias_label }}</dd></div>
+    <div><dt>Region</dt><dd>{{ result.region }}</dd></div>
+    <div><dt>VDS(min) for saturation (V)</dt><dd>{{ result.vds_min_sat_v|fmt }}</dd></div>
+  </dl>
+
+  {% if result.bias in ("self", "feedback") %}
+  <p class="note">
+    Gate current note: gate current is approximately zero (IG≈0). In self-bias, RG
+    holds the gate at DC ground. In drain-to-gate feedback bias, RG connects gate to
+    drain so VG ≈ VD; changing RG does not change the ideal DC Q-point.
+  </p>
+  {% endif %}
+
+  <h3>Equation steps and substitution</h3>
+  <div class="table-wrap">
+    <table class="steps">
+      <thead>
+        <tr>
+          <th scope="col">Step</th>
+          <th scope="col">Formula</th>
+          <th scope="col">Substitution</th>
+          <th scope="col">Result</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for step in result.steps %}
+        <tr>
+          <th scope="row">{{ step.name }}</th>
+          <td>{{ step.formula }}</td>
+          <td>{{ step.substitution }}</td>
+          <td>{{ step.result }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Transfer characteristic × bias line</h3>
+  <div class="chart-frame">{{ transfer_svg|safe }}</div>
+
+  <h3>DC Drain Load Line</h3>
+  <div class="chart-frame">{{ load_svg|safe }}</div>
+
+  <h3>Circuit schematic</h3>
+  <div class="chart-frame">{{ schematic_svg|safe }}</div>
+</section>
+{% endif %}
+
+<section class="panel" aria-labelledby="howto-heading">
+  <h2 id="howto-heading">How to use</h2>
+  <ol class="howto">
+    <li>เลือก EE case ที่ต้องการจากรายการ EE01–EE09 หรือคลิก quick link</li>
+    <li>แก้ค่าในช่อง input (หน่วย V, kΩ, mA, mA/V²) แล้วกด Analyze Q-point</li>
+    <li>ดู Q-point, node voltages, equation steps, warnings และกราฟทั้งสามแบบ</li>
+    <li>ถ้าค่าไม่ถูกต้อง ระบบจะแสดงหน้า error และจะไม่แสดงกราฟหรือสถานะผ่าน</li>
+  </ol>
+</section>
+
+<section class="panel" aria-labelledby="coverage-heading">
+  <h2 id="coverage-heading">EE01–EE09 coverage</h2>
+  <div class="table-wrap">
+    <table class="coverage">
+      <thead>
+        <tr>
+          <th scope="col">Case</th>
+          <th scope="col">Device</th>
+          <th scope="col">Bias</th>
+          <th scope="col">Key relation</th>
+          <th scope="col">Default Q-point note</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in cases %}
+        <tr{% if item.case_id == case.case_id %} class="current"{% endif %}>
+          <th scope="row"><a href="/?case={{ item.case_id }}">{{ item.case_id }}</a></th>
+          <td>{{ item.family_label }}</td>
+          <td>{{ item.bias_label }}</td>
+          <td>{{ item.notes }}</td>
+          <td>
+            {% if item.bias == "fixed" %}VGS = VG
+            {% elif item.bias == "self" %}VGS = -ID·RS
+            {% elif item.bias == "divider" %}VGS = VG - ID·RS
+            {% else %}VGS = VDD - ID·RD
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="limits-heading">
+  <h2 id="limits-heading">Model limits and equations</h2>
+  <ul class="limits">
+    <li>
+      <strong>N-channel JFET:</strong> Shockley transfer equation
+      ID = IDSS(1 − VGS/VP)² with VP &lt; VGS ≤ 0; positive VGS is rejected.
+    </li>
+    <li>
+      <strong>N-channel d-MOSFET:</strong> Shockley transfer equation
+      ID = IDSS(1 − VGS/VP)²; positive VGS is allowed (depletion-mode device).
+    </li>
+    <li>
+      <strong>N-channel e-MOSFET:</strong> Square-law
+      ID = K(VGS − VT)² for VGS &gt; VT, and ID = 0 for VGS ≤ VT (cutoff).
+    </li>
+    <li>
+      <strong>Saturation check:</strong> VDS ≥ VGS − VP (JFET/d-MOSFET) or
+      VDS ≥ VGS − VT (e-MOSFET). Only a conducting saturation Q-point gets the valid badge.
+    </li>
+    <li>
+      <strong>Cutoff and triode:</strong> cutoff is flagged with a warning; if VDS falls
+      below the saturation minimum, a triode warning is shown and the model is marked
+      not applicable.
+    </li>
+    <li>
+      <strong>Graphs:</strong> the transfer characteristic × bias line graph is separate
+      from the DC Drain Load Line (VDS vs ID). Each chart is generated server-side from
+      the current calculation.
+    </li>
+    <li>
+      <strong>Voltage divider:</strong> VG = VDD·R2/(R1 + R2) with gate current ≈ 0;
+      then VGS = VG − ID·RS.
+    </li>
+    <li>
+      <strong>Feedback bias:</strong> VGS ≈ VG = VD = VDD − ID·RD when IG≈0.
+    </li>
+  </ul>
+</section>
+
+<p class="source-note">
+  Analysis model: analytical FET equations only. Results shown are computed by the
+  Python solver from the inputs on this page; no result or trace is hard-coded.
+</p>
+{% endblock %}
